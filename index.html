@@ -414,6 +414,25 @@ body{background:var(--paper)}
 .qres span{color:var(--soft);font-size:15px}
 .qempty{color:var(--soft);margin-bottom:22px}
 .qbtns{display:flex;flex-wrap:wrap;gap:10px}
+.qhint{color:var(--soft);font-size:14.5px;margin:-12px 0 18px;line-height:1.5}
+.qrh{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.qtag{font-style:normal;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:4px 10px;border-radius:999px;white-space:nowrap}
+.qtag.forte{background:color-mix(in srgb,var(--green) 14%,var(--paper));color:var(--green)}
+.qtag.analisar{background:color-mix(in srgb,var(--gold) 18%,var(--paper));color:var(--goldt)}
+.qdocs{margin:0 0 22px;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:0 16px}
+.qdocs summary{cursor:pointer;padding:14px 0;font-weight:600;color:var(--ink)}
+.qdocs ul{margin:0 0 10px;padding-left:20px;display:grid;gap:6px;color:var(--soft);font-size:15px}
+.qdocs p{font-size:13.5px;color:var(--soft);padding-bottom:14px}
+.qform{display:grid;gap:14px}
+.qform label{display:grid;gap:6px;font-size:14px;font-weight:600;color:var(--ink)}
+.qform input:not([type=checkbox]){min-height:50px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--paper);font:400 16px var(--sans);color:var(--ink)}
+.qform input:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+.qform .qck{display:flex;gap:10px;align-items:flex-start;font-weight:400;color:var(--soft);font-size:14px;line-height:1.45}
+.qform .qck input{width:20px;height:20px;margin-top:1px;flex:none;accent-color:var(--green)}
+.qerr{color:#a23b2a;font-size:14px;min-height:0}
+.qerr:empty{display:none}
+.qnote2{margin-top:16px;font-size:13px;color:var(--soft)}
+.qbox h3:focus{outline:none}
 
 /* ===== Dúvidas ===== */
 .faq{background:var(--alt)}
@@ -522,7 +541,7 @@ body{background:var(--paper)}
   <div class="wrap quiz-grid">
     <div class="qtxt">
       <h2>Descubra se você pode ter direito</h2>
-      <p>Responda algumas perguntas rápidas, sem colocar nome nem CPF. No final, você vê quais benefícios vale a pena analisar e pode mandar as respostas prontas pelo WhatsApp do escritório.</p>
+      <p>Responda algumas perguntas rápidas, que mudam conforme o seu caso. Leva cerca de 2 minutos e não pede CPF. No final, você recebe uma ficha com os benefícios que vale a pena analisar, a chance de cada um e os documentos para separar, e pode enviá-la pronta pelo WhatsApp do escritório.</p>
       <p class="qnote">É uma orientação inicial, não uma garantia. O direito de cada pessoa depende dos documentos e é conferido no atendimento.</p>
     </div>
     <div class="qbox" id="qbox" aria-live="polite"></div>
@@ -761,57 +780,144 @@ document.getElementById('faqlist').innerHTML = faqs.map(f =>
 }
 
 /* ===== TENHO DIREITO? ===== */
+const MULHER = a => a.sexo === 'Mulher';
+const TRAB = a => a.contrib !== 'Nunca contribuí' || a.roca !== 'Não';
 const QZ = [
   {k:'idade', q:'Qual é a sua idade?', o:['Menos de 55','55 a 59','60 a 61','62 a 64','65 ou mais']},
   {k:'sexo', q:'Você é…', o:['Mulher','Homem']},
   {k:'roca', q:'Já trabalhou na roça ou na pesca artesanal, com a família, sem carteira assinada?', o:['Sim, 15 anos ou mais','Sim, menos de 15 anos','Não']},
   {k:'contrib', q:'Quanto tempo contribuiu para o INSS (carteira assinada, carnê ou MEI)?', o:['15 anos ou mais','Menos de 15 anos','Nunca contribuí']},
-  {k:'doenca', q:'Tem alguma doença ou deficiência que atrapalha trabalhar ou o dia a dia?', o:['Sim','Não']},
-  {k:'renda', q:'A renda da família é baixa (perto de 1/4 de salário mínimo por pessoa)?', o:['Sim','Não','Não sei']},
-  {k:'inss', q:'Qual é a sua situação no INSS hoje?', o:['Nunca pedi nada','Já recebo um benefício','Pedi e o INSS negou']},
-  {k:'obito', q:'Perdeu o marido, a esposa ou o companheiro (ou um filho de quem dependia)?', o:['Sim','Não']},
-  {k:'filho', q:'Teve filho ou adotou uma criança nos últimos 5 anos?', o:['Sim','Não']}
+  {k:'ativ', q:'Em algum período, trabalhou em uma destas atividades?', h:'Atividade de risco ou insalubre: barulho alto, produtos químicos, hospital, vigilante armado, mineração, eletricidade, motorista de caminhão ou ônibus.', o:['Atividade de risco ou insalubre','Professor(a) em escola','Nenhuma dessas','Não sei'], s:a => a.contrib !== 'Nunca contribuí'},
+  {k:'doenca', q:'Tem alguma doença ou deficiência que atrapalha o trabalho ou o dia a dia?', o:['Sim','Não']},
+  {k:'dtempo', q:'Há quanto tempo existe essa doença ou deficiência?', o:['Menos de 2 anos','2 anos ou mais','Desde o nascimento ou a infância'], s:a => a.doenca === 'Sim'},
+  {k:'dtrab', q:'Hoje, como está o seu trabalho?', o:['Não consigo trabalhar','Trabalho, mas com dificuldade','Estou afastado(a) pelo INSS','Não trabalho por outro motivo'], s:a => a.doenca === 'Sim'},
+  {k:'acid', q:'Sofreu algum acidente (de trabalho, de trânsito ou outro) que deixou sequela?', h:'Sequela é uma limitação que ficou: perda de movimento, de força, de um dedo, da visão ou da audição, por exemplo.', o:['Sim','Não'], s:TRAB},
+  {k:'renda', q:'Somando a renda de todos da casa e dividindo pelo número de pessoas, quanto fica por pessoa?', o:['Até 1/4 do salário mínimo','Entre 1/4 e meio salário mínimo','Mais que meio salário mínimo','Não sei'], s:a => a.idade === '65 ou mais' || a.doenca === 'Sim'},
+  {k:'inss', q:'Qual é a sua situação no INSS hoje?', o:['Nunca pedi nada','Pedi e estou aguardando','Pedi e o INSS negou','Já recebo um benefício']},
+  {k:'iqual', q:'Qual é o benefício?', o:['Aposentadoria','Auxílio-doença ou por incapacidade','BPC/LOAS','Pensão por morte','Salário-maternidade','Outro'], s:a => a.inss === 'Pedi e o INSS negou' || a.inss === 'Já recebo um benefício' || a.inss === 'Pedi e estou aguardando'},
+  {k:'iquando', q:'Há quanto tempo o INSS negou?', o:['Menos de 30 dias','Entre 30 dias e 5 anos','Mais de 5 anos'], s:a => a.inss === 'Pedi e o INSS negou'},
+  {k:'iespera', q:'Há quanto tempo está esperando a resposta?', o:['Menos de 3 meses','3 meses ou mais'], s:a => a.inss === 'Pedi e estou aguardando'},
+  {k:'obito', q:'Perdeu o marido, a esposa, o companheiro(a) ou um filho de quem dependia?', o:['Sim','Não']},
+  {k:'oseg', q:'A pessoa que faleceu trabalhava, contribuía para o INSS ou era aposentada?', o:['Sim','Não','Não sei'], s:a => a.obito === 'Sim'},
+  {k:'filho', q:'Teve filho ou adotou uma criança nos últimos 5 anos?', o:['Sim','Não'], s:MULHER}
 ];
+const QDOC = {
+  base:['Documento com foto e CPF','Comprovante de residência','Extrato do CNIS (no aplicativo Meu INSS)'],
+  rural:['Documentos antigos que mostrem a roça: certidão de casamento ou nascimento dos filhos, ficha do sindicato, notas de venda, ITR, matrícula escolar','Nomes de 2 ou 3 testemunhas que conheçam o seu trabalho'],
+  idade:['Carteiras de trabalho (todas)','Carnês ou guias pagas, se tiver'],
+  especial:['Carteiras de trabalho','PPP (Perfil Profissiográfico Previdenciário) de cada empresa, se tiver'],
+  prof:['Carteiras de trabalho ou contratos','Declaração da escola com o tempo em sala de aula'],
+  doenca:['Laudos, exames e receitas, os mais recentes e os mais antigos','Atestados com o CID da doença'],
+  bpc:['Inscrição no CadÚnico atualizada (no CRAS)','Documentos de todos que moram na casa','Laudos médicos, se o pedido for por deficiência'],
+  acid:['Boletim de ocorrência ou CAT, se tiver','Laudos e exames do acidente e da sequela'],
+  pensao:['Certidão de óbito','Certidão de casamento ou provas da união (conta conjunta, filhos, endereço)','Documentos de trabalho ou aposentadoria de quem faleceu'],
+  mat:['Certidão de nascimento ou termo de adoção','Carteira de trabalho ou provas do trabalho rural'],
+  neg:['Carta de indeferimento do INSS','Número do pedido (protocolo)'],
+  rev:['Carta de concessão do benefício','Carteiras de trabalho e PPP, se tiver']
+};
 const qbox = document.getElementById('qbox');
-let qi = 0; const qa = {};
+const qa = {}, qhist = [], qc = {nome:'', cidade:'', tel:'', ok:false};
+let qcur = 0, qfase = 'q';
+const qVis = i => !QZ[i].s || QZ[i].s(qa);
+const qNext = i => { for (let j = i + 1; j < QZ.length; j++) if (qVis(j)) return j; return -1; };
+const qTotal = () => { let n = qhist.length + 1, j = qcur; while ((j = qNext(j)) !== -1) n++; return n; };
 function qResultado() {
-  const ida = QZ[0].o.indexOf(qa.idade), mulher = qa.sexo === 'Mulher', r = [];
-  const add = (t, d) => r.push([t, d]);
+  const ida = QZ[0].o.indexOf(qa.idade), m = MULHER(qa), r = [];
+  const add = (t, c, d, docs) => r.push({t, c, d, docs});
+  const sim = k => qa[k] === 'Sim';
   if (qa.roca === 'Sim, 15 anos ou mais') {
-    if ((mulher && ida >= 1) || (!mulher && ida >= 2)) add('Aposentadoria rural', 'Você tem a idade e o tempo de roça que a lei pede. O ponto principal é reunir documentos da época.');
-    else add('Aposentadoria rural (planejamento)', 'Ainda falta a idade mínima, mas vale organizar desde já as provas do trabalho rural.');
+    if ((m && ida >= 1) || (!m && ida >= 2)) add('Aposentadoria rural', 'forte', 'Você tem a idade e o tempo de roça que a lei pede. O ponto principal é reunir provas da época.', QDOC.rural);
+    else add('Aposentadoria rural (planejamento)', 'analisar', 'Ainda falta a idade mínima (55 anos para mulher, 60 para homem). Vale organizar desde já as provas do trabalho rural.', QDOC.rural);
+  } else if (qa.roca === 'Sim, menos de 15 anos' && qa.contrib !== 'Nunca contribuí' && ((m && ida >= 3) || (!m && ida >= 4))) {
+    add('Aposentadoria híbrida', 'analisar', 'O tempo de roça pode ser somado às contribuições para completar os 15 anos.', [...QDOC.rural, ...QDOC.idade]);
   }
   if (qa.contrib === '15 anos ou mais') {
-    if ((mulher && ida >= 3) || (!mulher && ida >= 4)) add('Aposentadoria por idade', 'Você pode já ter idade e contribuições suficientes. É preciso conferir o CNIS.');
-    else add('Aposentadoria (planejamento)', 'Pode haver regra de transição, tempo especial ou rural que antecipe a aposentadoria. Vale fazer as contas.');
+    if ((m && ida >= 3) || (!m && ida >= 4)) add('Aposentadoria por idade', 'forte', 'Você pode já ter a idade e as contribuições necessárias. É preciso conferir o CNIS.', QDOC.idade);
+    else add('Aposentadoria (planejamento)', 'analisar', 'Regras de transição, tempo especial ou rural podem antecipar a aposentadoria. Vale fazer as contas.', QDOC.idade);
   }
-  if ((ida === 4 || qa.doenca === 'Sim') && qa.renda !== 'Não') add('BPC/LOAS', 'Para idosos a partir de 65 anos ou pessoas com deficiência de família de baixa renda, mesmo sem contribuição.');
-  if (qa.doenca === 'Sim' && (qa.contrib !== 'Nunca contribuí' || qa.roca !== 'Não')) add('Auxílio por incapacidade', 'Se a doença impede o trabalho, pode caber auxílio temporário ou aposentadoria por incapacidade.');
-  if (qa.obito === 'Sim') add('Pensão por morte', 'Se a pessoa que faleceu contribuía ou era aposentada, a família pode ter direito à pensão.');
-  if (qa.filho === 'Sim') add('Salário-maternidade', 'Pode ser pedido até 5 anos depois do nascimento ou da adoção, inclusive por trabalhadoras rurais.');
-  if (qa.inss === 'Já recebo um benefício') add('Revisão do benefício', 'Se algum tempo ou salário ficou fora da conta, o valor pode aumentar. O prazo é, em regra, de 10 anos.');
-  if (qa.inss === 'Pedi e o INSS negou') add('Recurso ou ação contra o INSS', 'Um pedido negado pode ser revisto no INSS ou na Justiça Federal. Guarde a carta de indeferimento.');
+  if (qa.ativ === 'Atividade de risco ou insalubre') add('Aposentadoria especial ou conversão de tempo', 'analisar', 'O tempo em atividade de risco pode contar mais ou dar direito a se aposentar mais cedo.', QDOC.especial);
+  if (qa.ativ === 'Professor(a) em escola') add('Aposentadoria do professor', 'analisar', 'Quem deu aula na educação básica tem regras próprias, com idade menor.', QDOC.prof);
+  const longa = qa.dtempo && qa.dtempo !== 'Menos de 2 anos';
+  if (sim('doenca') && TRAB(qa)) {
+    if (qa.dtrab === 'Não consigo trabalhar' || qa.dtrab === 'Estou afastado(a) pelo INSS') add('Auxílio por incapacidade ou aposentadoria por invalidez', 'forte', 'Se a doença impede o trabalho e você contribuía (ou trabalhava na roça), o INSS deve pagar o benefício.', QDOC.doenca);
+    else if (qa.dtrab === 'Trabalho, mas com dificuldade') {
+      add('Auxílio por incapacidade', 'analisar', 'Depende do que a perícia médica concluir sobre a sua limitação.', QDOC.doenca);
+      if (longa && qa.contrib !== 'Nunca contribuí') add('Aposentadoria da pessoa com deficiência', 'analisar', 'Quem trabalha com deficiência ou limitação duradoura pode se aposentar mais cedo.', QDOC.doenca);
+    }
+  }
+  const baixa = qa.renda === 'Até 1/4 do salário mínimo', media = qa.renda === 'Entre 1/4 e meio salário mínimo' || qa.renda === 'Não sei';
+  if ((ida === 4 || (sim('doenca') && longa)) && (baixa || media)) add('BPC/LOAS', baixa ? 'forte' : 'analisar', baixa ? 'Para idosos a partir de 65 anos ou pessoas com deficiência de família de baixa renda, mesmo sem nunca ter contribuído.' : 'A renda está um pouco acima do limite, mas gastos com remédios e a situação da família podem ser levados em conta.', [...QDOC.bpc, ...(sim('doenca') ? QDOC.doenca : [])]);
+  if (sim('acid')) add('Auxílio-acidente', 'analisar', 'Quem ficou com sequela que reduz a capacidade de trabalho pode receber uma indenização mensal, mesmo trabalhando.', QDOC.acid);
+  if (sim('obito')) add('Pensão por morte', qa.oseg === 'Sim' ? 'forte' : 'analisar', qa.oseg === 'Sim' ? 'Se a pessoa contribuía ou era aposentada, a família tem direito à pensão.' : 'Mesmo sem contribuição recente, às vezes a pessoa ainda tinha direito (trabalho rural, período de graça ou aposentadoria que não pediu).', QDOC.pensao);
+  if (sim('filho')) add('Salário-maternidade', TRAB(qa) ? 'forte' : 'analisar', 'Pode ser pedido até 5 anos depois do nascimento ou da adoção, inclusive por trabalhadoras rurais e desempregadas há pouco tempo.', QDOC.mat);
+  if (qa.inss === 'Já recebo um benefício') add('Revisão do benefício', 'analisar', 'Se algum tempo ou salário ficou fora da conta, o valor pode aumentar. O prazo é, em regra, de 10 anos.', QDOC.rev);
+  if (qa.inss === 'Pedi e o INSS negou') {
+    if (qa.iquando === 'Menos de 30 dias') add('Recurso no INSS (prazo de 30 dias)', 'forte', 'Ainda dá tempo de recorrer no próprio INSS. Não deixe o prazo passar.', QDOC.neg);
+    else if (qa.iquando === 'Mais de 5 anos') add('Novo pedido ou ação', 'analisar', 'Valores muito antigos podem ter prescrito, mas um novo pedido bem feito pode garantir o benefício daqui para frente.', QDOC.neg);
+    else add('Ação na Justiça Federal', 'analisar', 'O pedido negado pode ser levado à Justiça, que tem nova perícia e nova análise das provas.', QDOC.neg);
+  }
+  if (qa.iespera === '3 meses ou mais') add('Pedido parado no INSS', 'analisar', 'Quando o INSS demora demais, é possível pedir na Justiça que ele decida logo.', QDOC.neg);
   return r;
 }
+const qBar = (p, t) => `<div class="qbar"><span style="width:${p}%"></span></div><p class="qstep">${t}</p>`;
+function qResumo(r) {
+  const linhas = qhist.concat(qcur).filter(i => qa[QZ[i].k] !== undefined).map(i => `• ${QZ[i].q} ${qa[QZ[i].k]}`);
+  return 'Olá! Fiz o teste "Tenho direito?" no site da Sá Advocacia.\n\n' +
+    `*FICHA DO ATENDIMENTO*\nNome: ${qc.nome}\nCidade: ${qc.cidade || '-'}\nWhatsApp: ${qc.tel || '-'}\n\n*Respostas*\n${linhas.join('\n')}` +
+    (r.length ? `\n\n*O site indicou*\n${r.map(x => `• ${x.t} (${x.c === 'forte' ? 'chance forte' : 'precisa analisar'})`).join('\n')}` : '') +
+    '\n\nGostaria de uma análise do meu caso.';
+}
 function qRender() {
-  if (qi >= QZ.length) {
-    const r = qResultado();
-    const resumo = QZ.map(x => `${x.q} ${qa[x.k]}`).join('\n');
-    const txt = 'Olá! Fiz o teste "Tenho direito?" no site da Sá Advocacia.\n\n' + resumo + (r.length ? '\n\nO site indicou: ' + r.map(x => x[0]).join(', ') + '.' : '') + '\n\nGostaria de uma análise do meu caso.';
-    const link = wa ? `https://wa.me/55${wa}?text=${encodeURIComponent(txt)}` : '#contato';
-    qbox.innerHTML = `<p class="qstep">Resultado</p><h3>${r.length ? 'Vale a pena analisar:' : 'Vamos conversar sobre o seu caso'}</h3>` +
-      (r.length ? `<ul class="qres">${r.map(x => `<li><b>${esc(x[0])}</b><span>${esc(x[1])}</span></li>`).join('')}</ul>` : '<p class="qempty">Pelas respostas, nenhum benefício aparece de imediato, mas há detalhes que só a análise dos documentos mostra. Mande uma mensagem e conversamos.</p>') +
-      `<div class="qbtns"><a class="btn gold" href="${link}" ${wa ? 'target="_blank" rel="noopener"' : ''}>Enviar respostas pelo WhatsApp</a><button type="button" class="btn line" id="qreset">Refazer</button></div>`;
-    document.getElementById('qreset').addEventListener('click', () => { qi = 0; for (const k in qa) delete qa[k]; qRender(); });
+  if (qfase === 'c') {
+    qbox.innerHTML = qBar(96, 'Último passo') + `<h3>Para quem enviamos a análise?</h3>
+      <form class="qform" id="qform" novalidate>
+        <label>Seu nome<input name="nome" autocomplete="name" required value="${esc(qc.nome)}"></label>
+        <label>Cidade<input name="cidade" autocomplete="address-level2" value="${esc(qc.cidade)}"></label>
+        <label>WhatsApp com DDD<input name="tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="(00) 00000-0000" value="${esc(qc.tel)}"></label>
+        <label class="qck"><input type="checkbox" name="ok"${qc.ok ? ' checked' : ''}> <span>Concordo em enviar estes dados ao escritório para receber atendimento. Nada fica salvo no site (LGPD).</span></label>
+        <p class="qerr" id="qerr" role="alert"></p>
+        <button class="btn gold" type="submit">Ver o resultado</button>
+      </form><button type="button" class="qback" id="qback">Voltar</button>`;
     return;
   }
-  const x = QZ[qi];
-  qbox.innerHTML = `<div class="qbar"><span style="width:${Math.round(qi / QZ.length * 100)}%"></span></div><p class="qstep">Pergunta ${qi + 1} de ${QZ.length}</p><h3>${esc(x.q)}</h3><div class="qopts">${x.o.map(o => `<button type="button" class="qopt${qa[x.k] === o ? ' on' : ''}" data-o="${esc(o)}">${esc(o)}</button>`).join('')}</div>${qi ? '<button type="button" class="qback" id="qback">Voltar</button>' : ''}`;
+  if (qfase === 'r') {
+    const r = qResultado(), fortes = r.filter(x => x.c === 'forte');
+    const link = wa ? `https://wa.me/55${wa}?text=${encodeURIComponent(qResumo(r))}` : '#contato';
+    const docs = [...new Set([...QDOC.base, ...r.flatMap(x => x.docs)])];
+    const pn = esc(qc.nome.split(' ')[0]);
+    qbox.innerHTML = qBar(100, 'Sua ficha') + `<h3>${r.length ? `${pn}, ${fortes.length ? 'há bons sinais no seu caso' : 'vale a pena analisar o seu caso'}` : `${pn}, vamos conversar sobre o seu caso`}</h3>` +
+      (r.length ? `<ul class="qres">${r.map(x => `<li><div class="qrh"><b>${esc(x.t)}</b><em class="qtag ${x.c}">${x.c === 'forte' ? 'Chance forte' : 'Precisa analisar'}</em></div><span>${esc(x.d)}</span></li>`).join('')}</ul>
+        <details class="qdocs"><summary>Documentos para separar (${docs.length})</summary><ul>${docs.map(d => `<li>${esc(d)}</li>`).join('')}</ul><p>Não tem algum? Tudo bem. Há outras formas de prova, e isso é visto no atendimento.</p></details>`
+        : '<p class="qempty">Pelas respostas, nenhum benefício aparece de imediato, mas há detalhes que só a análise dos documentos mostra. Mande sua ficha e conversamos.</p>') +
+      `<div class="qbtns"><a class="btn gold" href="${link}" ${wa ? 'target="_blank" rel="noopener"' : ''}>Enviar minha ficha pelo WhatsApp</a><button type="button" class="btn line" id="qreset">Refazer</button></div><p class="qnote2">Orientação inicial, não é garantia. O direito é confirmado com os documentos.</p>`;
+    return;
+  }
+  const x = QZ[qcur], tot = qTotal(), n = qhist.length + 1;
+  qbox.innerHTML = qBar(Math.round((n - 1) / (tot + 1) * 100), `Pergunta ${n} de ${tot}`) + `<h3>${esc(x.q)}</h3>${x.h ? `<p class="qhint">${esc(x.h)}</p>` : ''}<div class="qopts">${x.o.map(o => `<button type="button" class="qopt${qa[x.k] === o ? ' on' : ''}" data-o="${esc(o)}">${esc(o)}</button>`).join('')}</div>${qhist.length ? '<button type="button" class="qback" id="qback">Voltar</button>' : ''}`;
 }
+function qGo() { qbox.scrollIntoView({block:'nearest'}); qRender(); const h = qbox.querySelector('h3'); if (h) { h.tabIndex = -1; h.focus({preventScroll:true}); } }
 qbox.addEventListener('click', e => {
   const b = e.target.closest('.qopt');
-  if (b) { qa[QZ[qi].k] = b.dataset.o; qi++; qRender(); return; }
-  if (e.target.id === 'qback') { qi = Math.max(0, qi - 1); qRender(); }
+  if (b) {
+    qa[QZ[qcur].k] = b.dataset.o;
+    for (let j = qcur + 1; j < QZ.length; j++) if (!qVis(j)) delete qa[QZ[j].k];
+    const nx = qNext(qcur);
+    if (nx === -1) qfase = 'c'; else { qhist.push(qcur); qcur = nx; }
+    qGo(); return;
+  }
+  if (e.target.id === 'qback') {
+    if (qfase === 'c') qfase = 'q'; else if (qhist.length) qcur = qhist.pop();
+    qGo(); return;
+  }
+  if (e.target.id === 'qreset') { for (const k in qa) delete qa[k]; qhist.length = 0; qcur = 0; qfase = 'q'; qGo(); }
+});
+qbox.addEventListener('submit', e => {
+  e.preventDefault();
+  const f = e.target, err = document.getElementById('qerr');
+  qc.nome = f.nome.value.trim(); qc.cidade = f.cidade.value.trim(); qc.tel = f.tel.value.trim(); qc.ok = f.ok.checked;
+  if (qc.nome.length < 2) { err.textContent = 'Escreva o seu nome.'; f.nome.focus(); return; }
+  if (!qc.ok) { err.textContent = 'Marque a caixa de concordância para continuar.'; return; }
+  qfase = 'r'; qGo();
 });
 qRender();
 
