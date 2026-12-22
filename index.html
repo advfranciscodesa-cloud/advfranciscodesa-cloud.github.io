@@ -987,6 +987,8 @@ async function tryOpen(cpf, cod) {
   const prox = r => { const d = parseDia(r.data); return d && d >= hoje ? +d : Infinity; };
   return abertos.filter(Boolean).sort((a,b) => fim(a) - fim(b) || (prox(a) === prox(b) ? 0 : prox(a) - prox(b)) || (b.atual||0) - (a.atual||0));
 }
+/* Mesmo processo cadastrado duas vezes para a pessoa: vale a ficha mais recente */
+const semRepetir = rs => rs.filter(r => { const p = String(r.proc||'').replace(/\D/g,''); return !p || !rs.some(o => o !== r && String(o.proc||'').replace(/\D/g,'') === p && ((o.alt||0) > (r.alt||0) || ((o.alt||0) === (r.alt||0) && rs.indexOf(o) < rs.indexOf(r)))); });
 /* Todas as chaves que abrem os processos de uma pessoa (a atual e as de códigos já enviados) */
 const chaves = rs => [...new Set(rs.flatMap(r => [r.k, ...(r.ant||[])]).filter(Boolean))];
 const parseDia = s => { const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||''); return m ? new Date(+m[1], +m[2]-1, +m[3]) : null; };
