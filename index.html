@@ -468,6 +468,21 @@ body{background:var(--paper)}
 .levar ul{margin:0;padding-left:20px;display:grid;gap:6px;font-size:15px;color:var(--ink)}
 
 @media(max-width:860px){.quiz-grid{grid-template-columns:minmax(0,1fr)}.qbox{min-height:0}}
+
+/* portal: lista de processos da pessoa */
+#pbox{scroll-margin-top:90px}
+.res h3:focus{outline:none}
+.res h3.ph3{margin-bottom:6px}
+.pdica{color:var(--soft);margin:0 0 18px}
+.plist{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.plist button{display:grid;gap:5px;width:100%;text-align:left;position:relative;padding:16px 44px 16px 18px;border-radius:16px;border:1px solid var(--line);background:var(--alt);color:var(--ink);font:16px/1.35 var(--sans);cursor:pointer}
+.plist button::after{content:"›";position:absolute;right:18px;top:50%;transform:translateY(-50%);font-size:28px;line-height:1;color:var(--green)}
+.plist button:hover,.plist button:focus-visible{border-color:var(--green)}
+.plist b{font-weight:600;font-size:17px}
+.plist .pf{color:var(--green);font-weight:600;font-size:15px}
+.plist .pd{font-size:15px}
+.plist .pn{color:var(--soft);font-size:13px;overflow-wrap:anywhere}
+.pvolta{display:inline-flex;align-items:center;min-height:44px;margin:-8px 0 8px;padding:0;border:0;background:none;color:var(--green);font:600 16px var(--sans);cursor:pointer}
 </style>
 </head>
 <body>
@@ -483,7 +498,7 @@ body{background:var(--paper)}
       <a href="#duvidas">Dúvidas</a>
       <a href="#contato">Contato</a>
     </nav>
-    <a href="https://claude.ai/artifact/GpvR4DBrBPvSpUdT8s1YoN#portal" class="btn line sm" rel="noopener">Portal do cliente</a>
+    <a href="#portal" class="btn line sm">Portal do cliente</a>
   </div>
 </header>
 
@@ -607,17 +622,24 @@ body{background:var(--paper)}
   <div class="wrap portal-grid">
     <div class="ptxt">
       <h2>Portal do cliente</h2>
-      <p class="plead">Já é cliente? Acompanhe a fase do seu processo, o caminho até a conclusão e a próxima data marcada, a qualquer hora. Entre com o seu CPF e o código de acesso que o escritório enviou pelo WhatsApp.</p>
+      <p class="plead">Acompanhe a fase dos seus processos e a próxima data marcada, a qualquer hora, sem precisar ligar. Entre com o seu CPF e o código de acesso que o escritório enviou pelo WhatsApp.</p>
       <ul class="pnotes">
-        <li><b>Código pessoal.</b> Não compartilhe com outras pessoas.</li>
+        <li><b>Código pessoal.</b> Um só código abre todos os seus processos. Não compartilhe com outras pessoas.</li>
         <li><b>Perdeu o código?</b> Peça um novo pelo WhatsApp do escritório.</li>
         <li><b>Privacidade.</b> O portal mostra só a situação do processo, sem documentos.</li>
       </ul>
     </div>
-    <div class="pbox">
-      <p class="ptitle">Acesse o seu processo</p>
-      <p style="color:var(--soft);margin:6px 0 22px">O portal abre em uma página segura do escritório.</p>
-      <a class="btn gold" href="https://claude.ai/artifact/GpvR4DBrBPvSpUdT8s1YoN#portal" rel="noopener">Abrir o Portal do cliente</a>
+    <div class="pbox" id="pbox">
+      <form id="plogin" novalidate>
+        <p class="ptitle">Acesse os seus processos</p>
+        <label for="pcpf">CPF</label>
+        <input id="pcpf" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00" maxlength="14">
+        <label for="pcod">Código de acesso</label>
+        <input id="pcod" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX" maxlength="9">
+        <button class="btn gold" id="pentrar" type="submit">Entrar</button>
+        <p class="pmsg" id="pmsg" role="status"></p>
+      </form>
+      <div id="presult" hidden></div>
     </div>
   </div>
 </section>
@@ -920,6 +942,134 @@ qbox.addEventListener('submit', e => {
   qfase = 'r'; qGo();
 });
 qRender();
+
+const SALT_B64 = "bmzJ6HM6gX7Hzy8wWI6Giw==";
+const ITER = 400000;
+const ALF = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+const FASES = ["Documentos em análise","Pedido feito no INSS","Aguardando resposta do INSS","Recurso administrativo no INSS","Ação protocolada na Justiça","Aguardando documentos","Escritório respondendo no processo","Fase de provas","Aguardando perícia","Aguardando audiência","Aguardando decisão do juiz","Sentença publicada, em análise pelo escritório","Decisão favorável","Decisão parcialmente favorável","Decisão desfavorável, em análise de recurso","Pedido negado, o escritório vai recorrer","Acordo em análise","Acordo homologado","Em recurso","Processo suspenso","Aguardando pagamento","Valor liberado para saque","Em andamento na Justiça","Fase de cobrança (cumprimento de sentença)","Processo concluído","Processo arquivado"];
+const MESES = ["JAN","FEV","MAR","ABR","MAI","JUN","JUL","AGO","SET","OUT","NOV","DEZ"];
+
+let PD = null;
+async function carregar() {
+  if (PD) return;
+  const r = await fetch('portal-dados.json', {cache:'no-cache'});
+  if (!r.ok) throw new Error('dados');
+  PD = await r.json();
+}
+
+const te = new TextEncoder(), td = new TextDecoder();
+const b64 = u => { let s=''; const a=new Uint8Array(u); for (let i=0;i<a.length;i++) s+=String.fromCharCode(a[i]); return btoa(s); };
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const soCpf = v => String(v||'').replace(/\D/g,'').slice(0,11);
+const soCod = v => String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8);
+const fmtCpf = v => { const d=soCpf(v); return d.replace(/^(\d{3})(\d)/,'$1.$2').replace(/^(\d{3})\.(\d{3})(\d)/,'$1.$2.$3').replace(/\.(\d{3})(\d)/,'.$1-$2'); };
+const fmtCod = v => { const c=soCod(v); return c.length>4 ? c.slice(0,4)+'-'+c.slice(4) : c; };
+const cpfOk = d => { if (!/^\d{11}$/.test(d) || /^(\d)\1+$/.test(d)) return false; for (const t of [9,10]) { let s=0; for (let i=0;i<t;i++) s+=+d[i]*(t+1-i); if (((s*10)%11)%10 !== +d[t]) return false; } return true; };
+
+async function deriveRaw(cpf, cod) {
+  const base = await crypto.subtle.importKey('raw', te.encode(soCpf(cpf)+'|'+soCod(cod)), 'PBKDF2', false, ['deriveBits']);
+  return crypto.subtle.deriveBits({name:'PBKDF2', hash:'SHA-256', salt:unb64(SALT_B64), iterations:ITER}, base, 256);
+}
+const aesKey = raw => crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt','decrypt']);
+async function encRec(rawB64, obj) {
+  const k = await aesKey(unb64(rawB64)), iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({name:'AES-GCM', iv}, k, te.encode(JSON.stringify(obj)));
+  return {i:b64(iv), c:b64(ct)};
+}
+/* Um código por pessoa: devolve todos os processos que abrem com esse CPF e código */
+async function tryOpen(cpf, cod) {
+  const k = await aesKey(await deriveRaw(cpf, cod));
+  const abertos = await Promise.all(PD.recs.map(async r => {
+    try { return JSON.parse(td.decode(await crypto.subtle.decrypt({name:'AES-GCM', iv:unb64(r.i)}, k, unb64(r.c)))); } catch(e) { return null; }
+  }));
+  const fim = r => ['Processo concluído','Processo arquivado'].includes(r.fase) ? 1 : 0;
+  const hoje = new Date(); hoje.setHours(0,0,0,0);
+  const prox = r => { const d = parseDia(r.data); return d && d >= hoje ? +d : Infinity; };
+  return abertos.filter(Boolean).sort((a,b) => fim(a) - fim(b) || (prox(a) === prox(b) ? 0 : prox(a) - prox(b)) || (b.atual||0) - (a.atual||0));
+}
+/* Todas as chaves que abrem os processos de uma pessoa (a atual e as de códigos já enviados) */
+const chaves = rs => [...new Set(rs.flatMap(r => [r.k, ...(r.ant||[])]).filter(Boolean))];
+const parseDia = s => { const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||''); return m ? new Date(+m[1], +m[2]-1, +m[3]) : null; };
+const dataBR = d => d ? d.toLocaleDateString('pt-BR',{weekday:'long', day:'numeric', month:'long', year:'numeric'}) : '';
+
+const pcpf = document.getElementById('pcpf'), pcod = document.getElementById('pcod'), pmsg = document.getElementById('pmsg');
+const plogin = document.getElementById('plogin'), pres = document.getElementById('presult'), pent = document.getElementById('pentrar');
+pcpf.addEventListener('input', () => { pcpf.value = fmtCpf(pcpf.value); });
+pcod.addEventListener('input', () => { pcod.value = fmtCod(pcod.value); });
+let falhas = 0;
+plogin.addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const cpf = soCpf(pcpf.value), cod = soCod(pcod.value);
+  if (!cpfOk(cpf)) { pmsg.textContent = 'Confira o CPF: ele precisa ter 11 números válidos.'; pcpf.focus(); return; }
+  if (cod.length !== 8) { pmsg.textContent = 'O código de acesso tem 8 letras e números, como ABCD-2345.'; pcod.focus(); return; }
+  if (!window.crypto?.subtle) { pmsg.textContent = 'Este navegador não consegue abrir o portal. Tente pelo Chrome ou Safari atualizado.'; return; }
+  pent.disabled = true; pmsg.textContent = 'Conferindo seus dados…';
+  if (falhas > 2) await new Promise(r => setTimeout(r, Math.min(falhas*1500, 10000)));
+  let rs = [];
+  try { await carregar(); rs = await tryOpen(cpf, cod); } catch(e) { pent.disabled = false; pmsg.textContent = 'Não foi possível abrir agora. Confira sua internet e tente de novo.'; return; }
+  pent.disabled = false;
+  if (!rs.length) { falhas++; pmsg.textContent = 'Não encontramos um processo com esse CPF e código. Confira os dados ou peça um novo código pelo WhatsApp.'; return; }
+  falhas = 0; pmsg.textContent = ''; abrirPortal(rs);
+});
+
+
+const ETAPAS = ['Pedido inicial','Ação na Justiça','Provas e perícia','Decisão','Recurso','Pagamento e conclusão'];
+const ETAPA_DE = f => {
+  if (['Documentos em análise','Pedido feito no INSS','Aguardando resposta do INSS','Recurso administrativo no INSS'].includes(f)) return 0;
+  if (['Ação protocolada na Justiça','Aguardando documentos'].includes(f)) return 1;
+  if (['Aguardando decisão do juiz','Sentença publicada, em análise pelo escritório','Decisão favorável','Decisão parcialmente favorável','Decisão desfavorável, em análise de recurso','Pedido negado, o escritório vai recorrer','Acordo homologado'].includes(f)) return 3;
+  if (f === 'Em recurso') return 4;
+  if (['Aguardando pagamento','Valor liberado para saque','Fase de cobrança (cumprimento de sentença)','Processo concluído','Processo arquivado'].includes(f)) return 5;
+  return 2;
+};
+const LEVAR = {
+  'Aguardando perícia':['Documento com foto (RG ou CNH)','Todos os laudos, exames, receitas e atestados, de preferência recentes e com o CID','Lista dos remédios que usa','Chegar com antecedência ao local'],
+  'Aguardando audiência':['Documento com foto (RG ou CNH)','Documentos ligados ao caso que estiverem com você','Testemunhas, se o escritório tiver pedido','Entrar no link ou chegar com antecedência'],
+  'Aguardando documentos':['O escritório vai avisar pelo WhatsApp quais documentos faltam','Envie fotos legíveis, de preferência de dia e sem sombra'],
+  'Valor liberado para saque':['Documento com foto e CPF','Comprovante de residência recente','Número do processo (está nesta tela)','Fale com o escritório antes de ir ao banco']
+};
+function linhaTempo(f) {
+  const at = ETAPA_DE(f), fim = ['Processo concluído','Processo arquivado'].includes(f);
+  return `<ol class="tl">${ETAPAS.map((e,i) => `<li class="${i < at || (fim && i === at) ? 'ok' : i === at ? 'now' : ''}"><span></span>${esc(e)}${i === 4 ? ' <em>(se houver)</em>' : ''}</li>`).join('')}</ol>`;
+}
+function sair() { pres.hidden = true; pres.innerHTML = ''; plogin.hidden = false; pcod.value = ''; pcpf.value = ''; pcpf.focus(); }
+function topo() { document.getElementById('pbox').scrollIntoView({block:'start'}); const h = pres.querySelector('h3'); if (h) { h.tabIndex = -1; h.focus({preventScroll:true}); } }
+function abrirPortal(rs) { if (rs.length === 1) mostrar(rs[0]); else mostrarLista(rs); }
+function mostrarLista(rs) {
+  const prim = String(rs[0].nome||'').trim().split(/\s+/)[0] || '';
+  pres.innerHTML = `<div class="res">
+    <small>Olá${prim ? ', ' + esc(prim) : ''}</small>
+    <h3 class="ph3">Seus processos</h3>
+    <p class="pdica">Você tem ${rs.length} processos. Toque no que deseja ver.</p>
+    <ul class="plist">${rs.map((r,i) => { const d = parseDia(r.data); return `<li><button type="button" data-p="${i}"><b>${esc(r.assunto || 'Processo')}</b><span class="pf">${esc(r.fase || 'Em andamento')}</span>${d ? `<span class="pd">${esc(String(r.prox || 'Próxima data').split(':')[0])}: ${esc(d.toLocaleDateString('pt-BR'))}${r.hora ? ', às ' + esc(r.hora.replace(':','h').replace(/h00$/,'h')) : ''}</span>` : ''}${r.proc ? `<span class="pn">Nº ${esc(r.proc)}</span>` : ''}</button></li>`; }).join('')}</ul>
+    <div class="resbtns"><button class="btn ghost" type="button" id="psair">Sair</button></div>
+  </div>`;
+  plogin.hidden = true; pres.hidden = false;
+  pres.querySelectorAll('[data-p]').forEach(b => b.addEventListener('click', () => mostrar(rs[+b.dataset.p], rs)));
+  document.getElementById('psair').addEventListener('click', sair);
+  topo();
+}
+function mostrar(r, todos) {
+  const d = parseDia(r.data);
+  const waHref = wa ? `https://wa.me/55${wa}?text=${encodeURIComponent('Olá, sou ' + (r.nome||'') + ' e quero falar sobre o meu processo.')}` : '#contato';
+  const prim = String(r.nome||'').trim().split(/\s+/)[0] || '';
+  pres.innerHTML = `<div class="res">
+    ${todos ? '<button type="button" class="pvolta" id="pvolta">‹ Todos os meus processos</button>' : ''}
+    <small>Olá${prim ? ', ' + esc(prim) : ''}</small>
+    <h3>${esc(r.assunto || 'Seu processo')}</h3>${r.proc ? `<small style="margin:-12px 0 18px">Processo nº ${esc(r.proc)}</small>` : ''}
+    <div class="fase"><small>Fase atual</small><b>${esc(r.fase || 'Em andamento')}</b>${r.msg ? `<p>${esc(r.msg)}</p>` : ''}</div>
+    <div class="tlbox"><small>Caminho do processo</small>${linhaTempo(r.fase || '')}</div>
+    ${LEVAR[r.fase] ? `<div class="levar"><small>O que levar ou providenciar</small><ul>${LEVAR[r.fase].map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
+    ${(r.prox || d) ? `<div class="prox">${d ? `<div class="cal"><span>${MESES[d.getMonth()]}</span><b>${d.getDate()}</b></div>` : '<div></div>'}<div><small>Próximo passo</small><strong>${esc(r.prox || 'Data marcada')}</strong><br><span>${esc(dataBR(d))}${r.hora ? ', às ' + esc(r.hora.replace(':','h')) : ''}</span></div></div>` : ''}
+    <small style="margin-top:14px">Atualizado em ${esc(r.atual ? new Date(r.atual).toLocaleDateString('pt-BR') : '')}</small>
+    <div class="resbtns"><a class="btn solid" id="pwa" href="${esc(waHref)}" ${wa ? 'target="_blank" rel="noopener"' : ''}>Falar pelo WhatsApp</a><button class="btn ghost" type="button" id="psair">Sair</button></div>
+  </div>`;
+  plogin.hidden = true; pres.hidden = false;
+  document.getElementById('psair').addEventListener('click', sair);
+  if (todos) document.getElementById('pvolta').addEventListener('click', () => mostrarLista(todos));
+  topo();
+}
+
 
 }</script>
 </body>
